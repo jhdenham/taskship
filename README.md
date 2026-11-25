@@ -67,8 +67,8 @@ See the [quickstart](docs/quickstart.md) for more, and [tasks](docs/tasks.md), [
 | Version | Focus |
 |---|---|
 | v0.1 | Standalone: SQLite, CLI/TUI, projects and tasks, plan-first Claude dispatch |
-| v0.2 | Shared server: a self-hosted Go API with PostgreSQL, shared across machines |
-| v0.3 | More agents: launching Codex, a default agent, structured plans |
+| v0.2 | Server and remote agents: a self-hosted server, so agents on other machines share your tasks |
+| v0.3 | More agents: launching Codex, a default agent, structured plans, workers |
 | v0.4 | External task providers: GitHub Issues and Linear |
 
 ## Development
