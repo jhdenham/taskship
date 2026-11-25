@@ -59,14 +59,15 @@ func Execute(cmd *cobra.Command, args []string) int {
 	}
 }
 
-// shortcut rewrites "taskship PROJ-42 ..." to "taskship run PROJ-42 ...".
-// Only a valid task ref that isn't a command is rewritten, so a mistyped
-// command is still an unknown-command error.
+// shortcut rewrites "taskship PROJ-42 ..." to "taskship run PROJ-42 ...",
+// and likewise for a short ID. Only a valid task ref or short ID that isn't
+// a command is rewritten, so a mistyped command is still an unknown-command
+// error.
 func shortcut(root *cobra.Command, args []string) []string {
 	if len(args) == 0 {
 		return args
 	}
-	if _, _, err := core.ParseTaskRef(args[0]); err != nil {
+	if _, _, _, err := core.ParseTaskHandle(args[0]); err != nil {
 		return args
 	}
 	if cmd, _, err := root.Find(args[:1]); err == nil && cmd != root {

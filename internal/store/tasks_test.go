@@ -5,8 +5,11 @@ import (
 	"errors"
 	"reflect"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"github.com/jhdenham/taskship/internal/core"
 )
@@ -339,5 +342,39 @@ func TestCreateDoneTaskIsCompleted(t *testing.T) {
 	copied, _, err := s.CopyTask(ctx, created.Ref, "", "", core.StatusDone)
 	if err != nil || copied.CompletedAt == nil {
 		t.Errorf("copied as done = %+v, %v", copied, err)
+	}
+}
+
+func TestGetTaskByShortID(t *testing.T) {
+	ctx := context.Background()
+	s := openTest(t, t.TempDir())
+	seedProjects(t, s)
+	task := mustCreateTask(t, s, "myproject", newTask("a"))
+	other := mustCreateTask(t, s, "other", newTask("b"))
+	if want := core.ShortID(uuid.MustParse(task.ID)); task.ShortID != want {
+		t.Fatalf("created ShortID = %q, want %q", task.ShortID, want)
+	}
+
+	for _, handle := range []string{task.ShortID, strings.ToUpper(task.ShortID), "PROJ-" + task.ShortID, "proj-" + strings.ToUpper(task.ShortID)} {
+		got, err := s.GetTask(ctx, handle)
+		if err != nil || got.ID != task.ID || got.Ref != "PROJ-1" || got.ShortID != task.ShortID {
+			t.Errorf("GetTask(%q) = %s %s %s, %v; want %s", handle, got.Ref, got.ShortID, got.ID, err, task.ID)
+		}
+	}
+	if _, err := s.GetTask(ctx, "OTH-"+task.ShortID); !errors.Is(err, core.ErrNotFound) {
+		t.Errorf("GetTask with another project's prefix: err = %v, want ErrNotFound", err)
+	}
+
+	// Two tasks sharing a short ID: the bare form is ambiguous and names
+	// both, while the prefix still tells them apart.
+	if _, err := s.db.Exec("UPDATE tasks SET short_id = ? WHERE id = ?", task.ShortID, other.ID); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.GetTask(ctx, task.ShortID)
+	if !errors.Is(err, core.ErrAmbiguous) || !strings.Contains(err.Error(), "(PROJ-1, OTH-1)") {
+		t.Errorf("GetTask with a shared short ID: err = %v, want ErrAmbiguous naming PROJ-1, OTH-1", err)
+	}
+	if got, err := s.GetTask(ctx, "OTH-"+task.ShortID); err != nil || got.ID != other.ID {
+		t.Errorf("GetTask(OTH-%s) = %s, %v; want OTH-1", task.ShortID, got.Ref, err)
 	}
 }

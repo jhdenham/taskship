@@ -4,7 +4,7 @@ A short tour of the things Taskship works with. Each section links to the page w
 
 ## Projects
 
-A project groups tasks and has a prefix such as `PROJ`, so its tasks are numbered `PROJ-1`, `PROJ-2`, and so on. A project is usually one repository, or one part of a monorepo. See [Projects](projects.md).
+A project groups tasks and has a prefix such as `PROJ`, so its tasks are numbered `PROJ-1`, `PROJ-2`, and so on. Each task also has a permanent short ID, such as `k7f2m9q4`, that commands accept too. A project is usually one repository, or one part of a monorepo. See [Projects](projects.md).
 
 ## Tasks
 

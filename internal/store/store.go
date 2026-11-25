@@ -12,8 +12,11 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/google/uuid"
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
+
+	"github.com/jhdenham/taskship/internal/core"
 )
 
 // DBFile is the database file name inside the Taskship home directory.
@@ -161,10 +164,50 @@ func migrate(ctx context.Context, db *sql.DB, dir string) (string, error) {
 			return "", fmt.Errorf("%s: %w", f, err)
 		}
 	}
+	if version < shortIDVersion {
+		if err := fillShortIDs(ctx, tx); err != nil {
+			return "", err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", len(files))); err != nil {
 		return "", err
 	}
 	return backup, tx.Commit()
+}
+
+// shortIDVersion is the migration that adds tasks.short_id.
+const shortIDVersion = 11
+
+// fillShortIDs gives every task without a short ID the one computed from
+// its ID.
+func fillShortIDs(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, "SELECT id FROM tasks WHERE short_id IS NULL")
+	if err != nil {
+		return err
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		u, err := uuid.Parse(id)
+		if err != nil {
+			return fmt.Errorf("task %s: %w", id, err)
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET short_id = ? WHERE id = ?", core.ShortID(u), id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // schemaVersion returns the schema version of the database at path, which

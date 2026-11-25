@@ -29,6 +29,12 @@ When the output is piped, that line is left out so scripts get only the table; `
 
 In a terminal, `tasks`, `runs`, `show`, and comment lists use color: a task's status is green when `done`, highlighted when `in_progress`, and muted in `backlog` or `canceled`; a run's state is green for exit 0 and red for a failure or another exit code; and labels, folders, sessions, field names, and comment headings are muted. Piped or redirected output has no color, and neither does output with `NO_COLOR` set. `show --md` and `--json` are never colored.
 
+## Refs and short IDs
+
+Commands take a task's ref, such as `PROJ-1`, or its short ID, such as `k7f2m9q4`, alone or after the project's prefix (`PROJ-k7f2m9q4`). Case doesn't matter. Every task has a short ID that never changes and that every device computes the same way, so it's a stable handle for scripts. `show` prints it on its `Short ID:` line, and `--json` output has it as `short_id`.
+
+A short ID starts with a letter from `g` to `z`, ends in a digit, and never contains `i`, `l` or `o`. Two tasks can share one, though that's rare. When they do, a command given that short ID lists both and exits with code 4, and you use the ref or the prefixed form instead.
+
 ## Labels
 
 Labels such as `bug` or `infra` are free-form words of up to 50 characters, without spaces or commas, matched without regard to case (they're stored in lowercase). Add them with `taskship add "Fix export" --label bug,cli` (or repeat `--label`), list the tasks that have all of some labels with `taskship tasks --label bug`, and change them in a task's Markdown.

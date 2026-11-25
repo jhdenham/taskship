@@ -14,7 +14,7 @@ import (
 	"github.com/jhdenham/taskship/internal/core"
 )
 
-const taskSelect = `SELECT t.id, p.task_prefix, t.project_id, p.slug, t.sequence_number, t.title,
+const taskSelect = `SELECT t.id, t.short_id, p.task_prefix, t.project_id, p.slug, t.sequence_number, t.title,
 	t.description, t.status, t.priority, t.archived_at, t.created_at, t.updated_at,
 	(SELECT group_concat(label, ',') FROM task_labels WHERE task_id = t.id),
 	t.completed_at, COALESCE(t.completed_run_id, ''), COALESCE(cr.agent, ''), COALESCE(cr.number, 0)
@@ -104,9 +104,10 @@ func createTask(ctx context.Context, tx *sql.Tx, project string, t core.Task) (c
 	if t.Status == core.StatusDone {
 		t.CompletedAt, completedAt = &ts, ts.Format(timeLayout)
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO tasks (id, project_id, sequence_number, title, description,
-		status, priority, archived_at, created_at, updated_at, completed_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
-		id.String(), t.ProjectID, t.Sequence, t.Title, t.Description, t.Status, t.Priority,
+	t.ShortID = core.ShortID(id)
+	_, err = tx.ExecContext(ctx, `INSERT INTO tasks (id, short_id, project_id, sequence_number, title, description,
+		status, priority, archived_at, created_at, updated_at, completed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+		id.String(), t.ShortID, t.ProjectID, t.Sequence, t.Title, t.Description, t.Status, t.Priority,
 		ts.Format(timeLayout), ts.Format(timeLayout), completedAt)
 	if err != nil {
 		return core.Task{}, err
@@ -119,22 +120,46 @@ func createTask(ctx context.Context, tx *sql.Tx, project string, t core.Task) (c
 	return t, nil
 }
 
-// GetTask returns the task with the given ref, e.g. PROJ-42, archived or not.
+// GetTask returns the task with the given ref (PROJ-42), short ID
+// (k7f2m9q4) or prefixed short ID (PROJ-k7f2m9q4), archived or not. If
+// several tasks share the short ID, it returns ErrAmbiguous naming them.
 func (s *Store) GetTask(ctx context.Context, ref string) (core.Task, error) {
 	return getTask(ctx, s.db, ref)
 }
 
 func getTask(ctx context.Context, q querier, ref string) (core.Task, error) {
-	prefix, seq, err := core.ParseTaskRef(ref)
+	prefix, seq, shortID, err := core.ParseTaskHandle(ref)
 	if err != nil {
 		return core.Task{}, err
 	}
-	row := q.QueryRowContext(ctx, taskSelect+" WHERE p.task_prefix = ? AND t.sequence_number = ?", prefix, seq)
-	t, err := scanTask(row)
-	if errors.Is(err, sql.ErrNoRows) {
-		return core.Task{}, fmt.Errorf("task %s: %w", core.FormatTaskRef(prefix, seq), core.ErrNotFound)
+	if shortID == "" {
+		row := q.QueryRowContext(ctx, taskSelect+" WHERE p.task_prefix = ? AND t.sequence_number = ?", prefix, seq)
+		t, err := scanTask(row)
+		if errors.Is(err, sql.ErrNoRows) {
+			return core.Task{}, fmt.Errorf("task %s: %w", core.FormatTaskRef(prefix, seq), core.ErrNotFound)
+		}
+		return t, err
 	}
-	return t, err
+
+	handle := shortID
+	if prefix != "" {
+		handle = prefix + "-" + shortID
+	}
+	var n int
+	var id, refs sql.NullString
+	err = q.QueryRowContext(ctx, `SELECT COUNT(*), MIN(t.id),
+		group_concat(p.task_prefix || '-' || t.sequence_number, ', ' ORDER BY p.slug, t.sequence_number)
+		FROM tasks t JOIN projects p ON p.id = t.project_id
+		WHERE t.short_id = ? AND (? = '' OR p.task_prefix = ?)`, shortID, prefix, prefix).Scan(&n, &id, &refs)
+	switch {
+	case err != nil:
+		return core.Task{}, err
+	case n == 0:
+		return core.Task{}, fmt.Errorf("task %s: %w", handle, core.ErrNotFound)
+	case n > 1:
+		return core.Task{}, fmt.Errorf("%w: %s matches several tasks (%s); use a ref instead", core.ErrAmbiguous, handle, refs.String)
+	}
+	return scanTask(q.QueryRowContext(ctx, taskSelect+" WHERE t.id = ?", id.String))
 }
 
 // TaskPatch lists task fields to change; nil fields are left as is.
@@ -320,7 +345,7 @@ func scanTask(row interface{ Scan(...any) error }) (core.Task, error) {
 	var prefix, created, updated string
 	var archived, labels, completed sql.NullString
 	var by core.RunRef
-	if err := row.Scan(&t.ID, &prefix, &t.ProjectID, &t.Project, &t.Sequence, &t.Title,
+	if err := row.Scan(&t.ID, &t.ShortID, &prefix, &t.ProjectID, &t.Project, &t.Sequence, &t.Title,
 		&t.Description, &t.Status, &t.Priority, &archived, &created, &updated, &labels,
 		&completed, &t.CompletedRunID, &by.Agent, &by.Number); err != nil {
 		return core.Task{}, err

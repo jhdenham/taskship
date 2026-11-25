@@ -330,7 +330,7 @@ func newTaskShowCmd(name string) *cobra.Command {
 			if t.ArchivedAt != nil {
 				fields = append(fields, [2]string{"Archived:", t.ArchivedAt.Local().Format(time.DateTime)})
 			}
-			fields = append(fields, [2]string{"ID:", t.ID})
+			fields = append(fields, [2]string{"Short ID:", t.ShortID}, [2]string{"ID:", t.ID})
 			var rows [][]cell
 			for _, f := range fields {
 				v := cell{text: f[1]}

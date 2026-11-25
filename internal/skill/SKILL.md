@@ -9,7 +9,7 @@ description: Read and manage the user's Taskship tasks. Use when the user mentio
 
 Taskship keeps the user's projects and tasks in its own local database, never in the repository, and launches coding agents on them.
 
-A task has a ref such as `PROJ-42` (the project's prefix and a number), a title, a Markdown description that includes any acceptance criteria, a status (backlog, todo, in_progress, done, canceled), a priority (none, low, medium, high, urgent), labels, and numbered comments.
+A task has a ref such as `PROJ-42` (the project's prefix and a number) and a permanent short ID such as `k7f2m9q4`, which every command also accepts, bare or with the prefix (`PROJ-k7f2m9q4`). It has a title, a Markdown description that includes any acceptance criteria, a status (backlog, todo, in_progress, done, canceled), a priority (none, low, medium, high, urgent), labels, and numbered comments.
 
 ## Rules
 

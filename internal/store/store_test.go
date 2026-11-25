@@ -36,8 +36,8 @@ func userVersion(t *testing.T, s *Store) int {
 func TestOpenCreatesHomeAndMigrates(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "nested", "home")
 	s := openTest(t, dir)
-	if v := userVersion(t, s); v != 10 {
-		t.Errorf("user_version = %d, want 10", v)
+	if v := userVersion(t, s); v != 11 {
+		t.Errorf("user_version = %d, want 11", v)
 	}
 	var n int
 	if err := s.db.QueryRow("SELECT count(*) FROM projects").Scan(&n); err != nil {
@@ -55,8 +55,8 @@ func TestReopenPreservesDataAndSchema(t *testing.T) {
 	s.Close()
 
 	s = openTest(t, dir)
-	if v := userVersion(t, s); v != 10 {
-		t.Errorf("user_version after reopen = %d, want 10", v)
+	if v := userVersion(t, s); v != 11 {
+		t.Errorf("user_version after reopen = %d, want 11", v)
 	}
 	var n int
 	if err := s.db.QueryRow("SELECT count(*) FROM projects").Scan(&n); err != nil || n != 1 {
@@ -89,8 +89,8 @@ func TestMigrateDropsProjectDisplayName(t *testing.T) {
 	db.Close()
 
 	s := openTest(t, dir)
-	if v := userVersion(t, s); v != 10 {
-		t.Errorf("user_version = %d, want 10", v)
+	if v := userVersion(t, s); v != 11 {
+		t.Errorf("user_version = %d, want 11", v)
 	}
 	var slug string
 	if err := s.db.QueryRow("SELECT slug FROM projects WHERE id = 'p1'").Scan(&slug); err != nil || slug != "myproject" {
@@ -114,7 +114,7 @@ func TestOpenRejectsNewerSchema(t *testing.T) {
 
 	_, err = Open(context.Background(), dir)
 	var newer *NewerSchemaError
-	if !errors.As(err, &newer) || newer.Version != 999 || newer.Supported != 10 || newer.Path != filepath.Join(dir, DBFile) {
+	if !errors.As(err, &newer) || newer.Version != 999 || newer.Supported != 11 || newer.Path != filepath.Join(dir, DBFile) {
 		t.Fatalf("Open with newer schema: err = %v, want NewerSchemaError", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, BackupDir)); !os.IsNotExist(err) {
@@ -152,8 +152,8 @@ func TestMigrateBacksUpFirst(t *testing.T) {
 	dir := t.TempDir()
 	oldDatabase(t, dir, 9)
 	s := openTest(t, dir)
-	if v := userVersion(t, s); v != 10 {
-		t.Errorf("user_version = %d, want 10", v)
+	if v := userVersion(t, s); v != 11 {
+		t.Errorf("user_version = %d, want 11", v)
 	}
 	backup := s.Backup()
 	if ok, _ := filepath.Match(filepath.Join(dir, BackupDir, "schema-9-*.db"), backup); !ok {
@@ -278,12 +278,12 @@ func TestMigrateNumbersExistingRuns(t *testing.T) {
 	if _, err := db.Exec(`PRAGMA user_version = 7;
 		INSERT INTO projects (id, slug, task_prefix, created_at, updated_at) VALUES ('p1', 'myproject', 'PROJ', 'now', 'now');
 		INSERT INTO tasks (id, project_id, sequence_number, title, created_at, updated_at) VALUES
-			('t1', 'p1', 1, 'One', 'now', 'now'), ('t2', 'p1', 2, 'Two', 'now', 'now');
+			('01900000-0000-7000-8000-000000000001', 'p1', 1, 'One', 'now', 'now'), ('01900000-0000-7000-8000-000000000002', 'p1', 2, 'Two', 'now', 'now');
 		INSERT INTO runs (id, task_id, task_ref, agent, machine, workspace_path, state, started_at) VALUES
-			('r-c', 't1', 'PROJ-1', 'claude', 'm', '/w', 'ended', '2026-11-12T10:00:00.000000Z'),
-			('r-a', 't1', 'PROJ-1', 'claude', 'm', '/w', 'ended', '2026-11-12T11:00:00.000000Z'),
-			('r-b', 't1', 'PROJ-1', 'claude', 'm', '/w', 'ended', '2026-11-12T11:00:00.000000Z'),
-			('r-d', 't2', 'PROJ-2', 'claude', 'm', '/w', 'failed', '2026-11-12T09:00:00.000000Z')`); err != nil {
+			('r-c', '01900000-0000-7000-8000-000000000001', 'PROJ-1', 'claude', 'm', '/w', 'ended', '2026-11-12T10:00:00.000000Z'),
+			('r-a', '01900000-0000-7000-8000-000000000001', 'PROJ-1', 'claude', 'm', '/w', 'ended', '2026-11-12T11:00:00.000000Z'),
+			('r-b', '01900000-0000-7000-8000-000000000001', 'PROJ-1', 'claude', 'm', '/w', 'ended', '2026-11-12T11:00:00.000000Z'),
+			('r-d', '01900000-0000-7000-8000-000000000002', 'PROJ-2', 'claude', 'm', '/w', 'failed', '2026-11-12T09:00:00.000000Z')`); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()
@@ -296,8 +296,34 @@ func TestMigrateNumbersExistingRuns(t *testing.T) {
 			t.Errorf("run %s number = %d, %v; want %d", id, got, err, n)
 		}
 	}
-	r, err := s.CreateRun(context.Background(), core.Run{TaskID: "t1", TaskRef: "PROJ-1", Agent: "claude", Machine: "m", WorkspacePath: "/w"})
+	r, err := s.CreateRun(context.Background(), core.Run{TaskID: "01900000-0000-7000-8000-000000000001", TaskRef: "PROJ-1", Agent: "claude", Machine: "m", WorkspacePath: "/w"})
 	if err != nil || r.Number != 4 {
 		t.Errorf("next run = %+v, %v; want number 4", r, err)
+	}
+}
+
+func TestMigrateFillsShortIDs(t *testing.T) {
+	dir := t.TempDir()
+	oldDatabase(t, dir, shortIDVersion-1)
+	db, err := sql.Open("sqlite", filepath.Join(dir, DBFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO tasks (id, project_id, sequence_number, title, created_at, updated_at) VALUES
+		('01a1f064-e248-715f-880e-5211e3e9d2d2', 'p1', 1, 'One', '2026-11-12T10:00:00.000000Z', '2026-11-12T10:00:00.000000Z'),
+		('00000000-0000-7000-8000-000000000000', 'p1', 2, 'Two', '2026-11-12T10:00:00.000000Z', '2026-11-12T10:00:00.000000Z')`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	s := openTest(t, dir)
+	for ref, want := range map[string]string{"PROJ-1": "y78at459", "PROJ-2": "g0000000"} {
+		got, err := s.GetTask(context.Background(), ref)
+		if err != nil || got.ShortID != want {
+			t.Errorf("%s ShortID = %q, %v; want %q", ref, got.ShortID, err, want)
+		}
+		if got, err := s.GetTask(context.Background(), want); err != nil || got.Ref != ref {
+			t.Errorf("GetTask(%s) = %s, %v; want %s", want, got.Ref, err, ref)
+		}
 	}
 }
