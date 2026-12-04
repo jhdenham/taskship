@@ -19,7 +19,8 @@ var capture = flag.String("capture", "", "write the website's TUI captures as HT
 
 // TestCaptures writes colored screens for the website and the docs'
 // screenshots (website/scripts/tui-screenshots.sh runs it). Without
-// -capture it only checks that they render.
+// -capture it compares them with their colored goldens, which the plain
+// goldens can't do because they strip the styles.
 func TestCaptures(t *testing.T) {
 	// The launch menu needs the agent on PATH and the project's folder.
 	bin := t.TempDir()
@@ -48,6 +49,7 @@ func TestCaptures(t *testing.T) {
 		}
 		press(m, c.keys...)
 		out := toHTML(m.render())
+		golden(t, c.name+"-color", out)
 		if *capture == "" {
 			continue
 		}

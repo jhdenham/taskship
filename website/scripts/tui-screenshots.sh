@@ -1,7 +1,8 @@
 #!/bin/sh
 # Regenerates the TUI captures from the TUI's own rendering: the landing
 # page's board (website/src/assets/tui-board.html) and the docs' screenshots
-# (docs/images/tui-*.png). Run it when the look of the TUI changes.
+# (docs/images/tui-*.png), and their colored goldens in internal/tui/testdata.
+# Run it when the look of the TUI changes.
 #
 # Needs Go and Google Chrome (set CHROME to its executable if it isn't in the
 # macOS default place). The screenshots use Menlo, as the site does for TUI
@@ -13,7 +14,7 @@ chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-(cd "$root" && go test -count=1 -run TestCaptures ./internal/tui -capture "$tmp")
+(cd "$root" && go test -count=1 -run TestCaptures ./internal/tui -update -capture "$tmp")
 cp "$tmp/tui-board.html" "$root/website/src/assets/tui-board.html"
 
 mkdir -p "$root/docs/images"

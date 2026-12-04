@@ -132,7 +132,18 @@ func golden(t *testing.T, name, got string) {
 		t.Fatalf("%v (run go test -update to create it)", err)
 	}
 	if got != string(want) {
-		t.Errorf("screen %s differs from %s; got:\n%s", name, path, got)
+		g, w := strings.Split(got, "\n"), strings.Split(string(want), "\n")
+		i := 0
+		for i < len(g) && i < len(w) && g[i] == w[i] {
+			i++
+		}
+		line := func(l []string) string {
+			if i < len(l) {
+				return l[i]
+			}
+			return "(end of screen)"
+		}
+		t.Errorf("screen %s differs from %s at line %d (go test -update, then git diff, shows every change)\nwant: %s\n got: %s", name, path, i+1, line(w), line(g))
 	}
 }
 
