@@ -28,8 +28,13 @@ func TestTerminal(t *testing.T) {
 
 	emu := vt.NewSafeEmulator(w, h)
 	ctx, cancel := context.WithCancel(context.Background())
+	// TERM decides which sequences the renderer uses. Fix it, so the test
+	// doesn't depend on where it runs: without a TERM it would also insert
+	// text with insert mode (IRM), which real terminals support but the
+	// emulator doesn't.
 	p := tea.NewProgram(newModel(ctx, s, opts),
 		tea.WithContext(ctx), tea.WithInput(emu), tea.WithOutput(onlcr{emu}),
+		tea.WithEnvironment([]string{"TERM=xterm-256color"}),
 		tea.WithWindowSize(w, h), tea.WithoutSignals())
 	done := make(chan error, 1)
 	go func() { _, err := p.Run(); done <- err }()
