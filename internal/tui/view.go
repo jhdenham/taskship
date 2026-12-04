@@ -411,8 +411,19 @@ func (m *model) footer() string {
 
 // footerKeys renders the footer's key pairs, dropping the ones before the last
 // two ("? help  q quit" in most footers) from the end until the line fits.
-// Help lists every key, so the dropped ones are still a key away.
+// Help lists every key, so the dropped ones are still a key away. A key shows
+// once, with its first label: with a filter set, "/ edit filter" leads and the
+// view's own "/ filter" goes.
 func (m *model) footerKeys(pairs ...string) string {
+	seen := map[string]bool{}
+	var once []string
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if !seen[pairs[i]] {
+			seen[pairs[i]] = true
+			once = append(once, pairs[i], pairs[i+1])
+		}
+	}
+	pairs = once
 	for {
 		out := m.th.keys(pairs...)
 		if lipgloss.Width(out) <= m.w-2 || len(pairs) <= 4 {

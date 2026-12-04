@@ -1202,7 +1202,8 @@ func TestEditSameChangeElsewhere(t *testing.T) {
 }
 
 // TestFooterFits checks that the screen footer fits at every width, dropping
-// keys rather than running past the edge, and keeps "? help  q quit".
+// keys rather than running past the edge, keeps "? help  q quit", and shows
+// each key once.
 func TestFooterFits(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -1213,6 +1214,9 @@ func TestFooterFits(t *testing.T) {
 		{"notes", []string{"3"}},
 		{"lane", []string{"N", "h"}},
 		{"details", []string{"enter"}},
+		{"board filtered", []string{"/", "text:#bug", "enter"}},
+		{"list filtered", []string{"2", "/", "text:#bug", "enter"}},
+		{"notes filtered", []string{"3", "/", "text:PROJ", "enter"}},
 	} {
 		m, s := myproject(t, 200, 30)
 		withNotes(t, s)
@@ -1221,6 +1225,7 @@ func TestFooterFits(t *testing.T) {
 		if c.name == "lane" && !m.inLane {
 			t.Fatal("N h didn't select the notes lane")
 		}
+	widths:
 		for w := 80; w <= 200; w++ {
 			m.Update(tea.WindowSizeMsg{Width: w, Height: 30})
 			f := ansi.Strip(m.footer())
@@ -1231,6 +1236,15 @@ func TestFooterFits(t *testing.T) {
 			if !strings.HasSuffix(f, "? help  q quit") {
 				t.Errorf("%s footer at %d columns lost ? help or q quit: %s", c.name, w, f)
 				break
+			}
+			seen := map[string]bool{}
+			for _, part := range strings.Split(f, "  ") {
+				k, _, _ := strings.Cut(part, " ")
+				if seen[k] {
+					t.Errorf("%s footer at %d columns shows %s twice: %s", c.name, w, k, f)
+					break widths
+				}
+				seen[k] = true
 			}
 		}
 	}
