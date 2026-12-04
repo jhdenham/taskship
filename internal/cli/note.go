@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -47,6 +48,15 @@ func noteProject(cmd *cobra.Command, s *store.Store, project string, notSetUp er
 		return "", notSetUp
 	}
 	return project, nil
+}
+
+// findNote returns note number n of the project with the given name, or the
+// note with the given ID if it isn't empty.
+func findNote(ctx context.Context, s *store.Store, project string, n int, id string) (core.Note, error) {
+	if id != "" {
+		return s.GetNoteByID(ctx, project, id)
+	}
+	return s.GetNote(ctx, project, n)
 }
 
 func newNoteAddCmd() *cobra.Command {
@@ -152,14 +162,16 @@ func newNoteEditCmd() *cobra.Command {
 	var project string
 	var asJSON bool
 	cmd := &cobra.Command{
-		Use:   "edit NUMBER [TEXT] [--project NAME]",
+		Use:   "edit NUMBER|ID [TEXT] [--project NAME]",
 		Short: "Change a note",
-		Long: `Replace the text of a note. The new text is TEXT, or stdin if TEXT is "-".
-Without TEXT, the note opens in $VISUAL or $EDITOR.`,
-		Example: "  taskship note edit 3\n  taskship note edit 3 \"Rename sync settings to connections?\"",
-		Args:    rangeArgs(1, 2),
+		Long: `Replace the text of a note, given by its number or its ID (the "id" in
+--json). The new text is TEXT, or stdin if TEXT is "-". Without TEXT, the note
+opens in $VISUAL or $EDITOR.`,
+		Example: "  taskship note edit 3\n  taskship note edit 3 \"Rename sync settings to connections?\"\n" +
+			"  taskship note edit 0195b7a2-4c1e-7d3f-9a8b-2c6e1f0d4a91 -",
+		Args: rangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			n, err := core.ParseNoteNumber(args[0])
+			n, id, err := parseHandle(args[0], core.ParseNoteNumber)
 			if err != nil {
 				return err
 			}
@@ -172,10 +184,11 @@ Without TEXT, the note opens in $VISUAL or $EDITOR.`,
 			if project, err = noteProject(cmd, s, project, errNoProjectHere); err != nil {
 				return err
 			}
-			old, err := s.GetNote(ctx, project, n)
+			old, err := findNote(ctx, s, project, n, id)
 			if err != nil {
 				return err
 			}
+			n = old.Number
 			body, err := bodyText(cmd, args[1:], "note", fmt.Sprintf("%s-note-%d-*.md", project, n), old.Body+"\n")
 			if err != nil {
 				return err
@@ -204,15 +217,16 @@ func newNoteDeleteCmd() *cobra.Command {
 	var project string
 	var yes, asJSON bool
 	cmd := &cobra.Command{
-		Use:   "delete NUMBER [--yes] [--project NAME]",
+		Use:   "delete NUMBER|ID [--yes] [--project NAME]",
 		Short: "Delete a note permanently",
-		Long: `Delete a note. This can't be undone, so in a terminal it asks first; --yes
-skips the question, and is required without a terminal. The numbers of other
-notes don't change, and the number isn't reused.`,
+		Long: `Delete a note, given by its number or its ID (the "id" in --json). This
+can't be undone, so in a terminal it asks first; --yes skips the question, and
+is required without a terminal. The numbers of other notes don't change, and
+the number isn't reused.`,
 		Example: "  taskship note delete 3",
 		Args:    exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			n, err := core.ParseNoteNumber(args[0])
+			n, id, err := parseHandle(args[0], core.ParseNoteNumber)
 			if err != nil {
 				return err
 			}
@@ -228,9 +242,11 @@ notes don't change, and the number isn't reused.`,
 			if project, err = noteProject(cmd, s, project, errNoProjectHere); err != nil {
 				return err
 			}
-			if _, err := s.GetNote(ctx, project, n); err != nil {
+			old, err := findNote(ctx, s, project, n, id)
+			if err != nil {
 				return err
 			}
+			n = old.Number
 			if !yes {
 				ok, err := newPrompter(cmd).confirm(fmt.Sprintf("Delete note #%d in %s? This can't be undone.", n, project), false)
 				if err != nil {

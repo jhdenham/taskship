@@ -41,7 +41,7 @@ func ParseCommentNumber(s string) (int, error) { return parseNumber(s, "comment"
 func parseNumber(s, what string) (int, error) {
 	n, err := strconv.Atoi(strings.TrimPrefix(s, "#"))
 	if err != nil || n < 1 {
-		return 0, fmt.Errorf("%w: %q is not a %s number (expected a number such as 2)", ErrInvalid, s, what)
+		return 0, fmt.Errorf("%w: %q is not a %s number (expected a number such as 2, or the %s's ID)", ErrInvalid, s, what, what)
 	}
 	return n, nil
 }

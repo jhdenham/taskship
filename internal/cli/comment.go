@@ -1,15 +1,18 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 
 	"charm.land/lipgloss/v2"
+	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
 	"github.com/jhdenham/taskship/internal/core"
+	"github.com/jhdenham/taskship/internal/store"
 )
 
 func newCommentCmd() *cobra.Command {
@@ -105,14 +108,16 @@ func newCommentListCmd() *cobra.Command {
 func newCommentEditCmd() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
-		Use:   "edit TASK_REF NUMBER [TEXT]",
+		Use:   "edit TASK_REF NUMBER|ID [TEXT]",
 		Short: "Change a comment",
-		Long: `Replace the text of a task's comment. The new text is TEXT, or stdin if TEXT
-is "-". Without TEXT, the comment opens in $VISUAL or $EDITOR.`,
-		Example: "  taskship comment edit PROJ-1 2\n  taskship comment edit PROJ-1 2 \"Fixed in PROJ-4.\"",
-		Args:    rangeArgs(2, 3),
+		Long: `Replace the text of a task's comment, given by its number or its ID (the
+"id" in --json). The new text is TEXT, or stdin if TEXT is "-". Without TEXT,
+the comment opens in $VISUAL or $EDITOR.`,
+		Example: "  taskship comment edit PROJ-1 2\n  taskship comment edit PROJ-1 2 \"Fixed in PROJ-4.\"\n" +
+			"  taskship comment edit PROJ-1 0195b7a2-4c1e-7d3f-9a8b-2c6e1f0d4a91 -",
+		Args: rangeArgs(2, 3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			n, err := core.ParseCommentNumber(args[1])
+			n, id, err := parseHandle(args[1], core.ParseCommentNumber)
 			if err != nil {
 				return err
 			}
@@ -122,10 +127,11 @@ is "-". Without TEXT, the comment opens in $VISUAL or $EDITOR.`,
 				return err
 			}
 			defer s.Close()
-			t, old, err := s.GetComment(ctx, args[0], n)
+			t, old, err := findComment(ctx, s, args[0], n, id)
 			if err != nil {
 				return err
 			}
+			n = old.Number
 			body, err := bodyText(cmd, args[2:], "comment", fmt.Sprintf("%s-comment-%d-*.md", t.Ref, n), old.Body+"\n")
 			if err != nil {
 				return err
@@ -152,15 +158,16 @@ is "-". Without TEXT, the comment opens in $VISUAL or $EDITOR.`,
 func newCommentDeleteCmd() *cobra.Command {
 	var yes, asJSON bool
 	cmd := &cobra.Command{
-		Use:   "delete TASK_REF NUMBER [--yes]",
+		Use:   "delete TASK_REF NUMBER|ID [--yes]",
 		Short: "Delete a comment permanently",
-		Long: `Delete a task's comment. This can't be undone, so in a terminal it asks
-first; --yes skips the question, and is required without a terminal. The
-numbers of other comments don't change, and the number isn't reused.`,
+		Long: `Delete a task's comment, given by its number or its ID (the "id" in --json).
+This can't be undone, so in a terminal it asks first; --yes skips the
+question, and is required without a terminal. The numbers of other comments
+don't change, and the number isn't reused.`,
 		Example: "  taskship comment delete PROJ-1 2",
 		Args:    exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			n, err := core.ParseCommentNumber(args[1])
+			n, id, err := parseHandle(args[1], core.ParseCommentNumber)
 			if err != nil {
 				return err
 			}
@@ -173,10 +180,11 @@ numbers of other comments don't change, and the number isn't reused.`,
 				return err
 			}
 			defer s.Close()
-			t, c, err := s.GetComment(ctx, args[0], n)
+			t, c, err := findComment(ctx, s, args[0], n, id)
 			if err != nil {
 				return err
 			}
+			n = c.Number
 			if !yes {
 				ok, err := newPrompter(cmd).confirm(fmt.Sprintf("Delete comment #%d on %s? This can't be undone.", n, t.Ref), false)
 				if err != nil {
@@ -200,6 +208,25 @@ numbers of other comments don't change, and the number isn't reused.`,
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "delete without asking")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "output JSON")
 	return cmd
+}
+
+// parseHandle parses arg as a comment's or note's ID (a UUID, returned in
+// lowercase) or else as its number, with parseNumber.
+func parseHandle(arg string, parseNumber func(string) (int, error)) (n int, id string, err error) {
+	if u, err := uuid.Parse(arg); err == nil && len(arg) == 36 {
+		return 0, u.String(), nil
+	}
+	n, err = parseNumber(arg)
+	return n, "", err
+}
+
+// findComment returns the task with the given ref and its comment with
+// number n, or with the given ID if it isn't empty.
+func findComment(ctx context.Context, s *store.Store, ref string, n int, id string) (core.Task, core.Comment, error) {
+	if id != "" {
+		return s.GetCommentByID(ctx, ref, id)
+	}
+	return s.GetComment(ctx, ref, n)
 }
 
 // bodyText returns the text of a comment or note (what): args[0] if given,

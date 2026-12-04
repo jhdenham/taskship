@@ -105,3 +105,27 @@ func TestNotes(t *testing.T) {
 		t.Errorf("add in the project's folder = %q", out)
 	}
 }
+
+func TestNoteByID(t *testing.T) {
+	seedCLIProjects(t)
+	var n, elsewhere core.Note
+	if err := json.Unmarshal([]byte(mustRun(t, "note", "add", "Try a compact board layout", "-p", "myproject", "--json")), &n); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(mustRun(t, "note", "add", "Elsewhere", "-p", "other", "--json")), &elsewhere); err != nil {
+		t.Fatal(err)
+	}
+
+	if out := mustRun(t, "note", "edit", n.ID, "Try a compact board", "-p", "myproject"); out != "✓ Updated note #1 in myproject\n" {
+		t.Errorf("edit by ID = %q", out)
+	}
+	// Another project's note fails like an unknown number.
+	for _, args := range [][]string{{"edit", elsewhere.ID, "x", "-p", "myproject"}, {"delete", elsewhere.ID, "-y", "-p", "myproject"}} {
+		if r := run(t, "", append([]string{"note"}, args...)...); r.code != exitNotFound || !strings.Contains(r.stderr, "myproject has no note "+elsewhere.ID) {
+			t.Errorf("%v: exit %d, stderr %q", args, r.code, r.stderr)
+		}
+	}
+	if out := mustRun(t, "note", "delete", n.ID, "--yes", "-p", "myproject"); out != "✓ Deleted note #1 from myproject\n" {
+		t.Errorf("delete by ID = %q", out)
+	}
+}

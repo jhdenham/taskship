@@ -51,7 +51,7 @@ taskship comment edit PROJ-1 2         # opens the comment in your editor
 taskship comment delete PROJ-1 2       # asks first; --yes skips the question
 ```
 
-`comment add` and `comment edit` also take the text as an argument, or from stdin with `-`. `show` prints a task's comments after its description, `show --json` includes them, and so does the prompt an agent receives.
+`comment add` and `comment edit` also take the text as an argument, or from stdin with `-`. `comment edit` and `comment delete` take the comment's ID (the `id` in `comment list --json`) in place of its number, which gives scripts and agents a handle that never changes. `show` prints a task's comments after its description, `show --json` includes them, and so does the prompt an agent receives.
 
 ## Copying tasks
 

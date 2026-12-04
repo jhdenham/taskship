@@ -91,6 +91,20 @@ func (s *Store) GetNote(ctx context.Context, project string, n int) (core.Note, 
 	return getNote(ctx, s.db, project, n)
 }
 
+// GetNoteByID returns the note with the given ID of the project with the
+// given name.
+func (s *Store) GetNoteByID(ctx context.Context, project, id string) (core.Note, error) {
+	p, err := getProject(ctx, s.db, project)
+	if err != nil {
+		return core.Note{}, err
+	}
+	note, err := scanNote(s.db.QueryRowContext(ctx, noteSelect+" WHERE n.project_id = ? AND n.id = ?", p.ID, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return core.Note{}, fmt.Errorf("%s has no note %s: %w", p.Name, id, core.ErrNotFound)
+	}
+	return note, err
+}
+
 // UpdateNote replaces the body of note number n of the project with the
 // given name.
 func (s *Store) UpdateNote(ctx context.Context, project string, n int, body string) (core.Note, error) {

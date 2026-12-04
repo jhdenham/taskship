@@ -89,6 +89,20 @@ func (s *Store) GetComment(ctx context.Context, ref string, n int) (core.Task, c
 	return getComment(ctx, s.db, ref, n)
 }
 
+// GetCommentByID returns the task with the given ref and its comment with
+// the given ID.
+func (s *Store) GetCommentByID(ctx context.Context, ref, id string) (core.Task, core.Comment, error) {
+	t, err := getTask(ctx, s.db, ref)
+	if err != nil {
+		return core.Task{}, core.Comment{}, err
+	}
+	c, err := scanComment(s.db.QueryRowContext(ctx, commentSelect+" WHERE c.task_id = ? AND c.id = ?", t.ID, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return core.Task{}, core.Comment{}, fmt.Errorf("%s has no comment %s: %w", t.Ref, id, core.ErrNotFound)
+	}
+	return t, c, err
+}
+
 // UpdateComment replaces the body of comment number n of the task with the
 // given ref.
 func (s *Store) UpdateComment(ctx context.Context, ref string, n int, body string) (core.Comment, error) {

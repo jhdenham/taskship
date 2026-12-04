@@ -33,9 +33,9 @@ Before you write or rewrite a task, run `taskship skill guide` and follow it. It
 - Add a task: `taskship add "TITLE" --project NAME --json`, with `--label a,b` and `--priority P` if wanted. Look for an existing task that covers the same work first.
 - Give a task its description, or rewrite it: pipe Markdown into `taskship task edit REF --from -`. Either a `# Title` heading followed by the description, or the full `show REF --md` format with front matter. Only fields that change are updated, and comments are never touched.
 - Change fields: `taskship task edit REF --status STATUS`, `--priority P`, or `--title TITLE`.
-- Comment: `taskship comment add REF -` (the text is read from stdin).
+- Comment: `taskship comment add REF -` (the text is read from stdin). To change or remove a comment, `comment edit REF ID -` and `comment delete REF ID` take its `id` from `--json` (or its number).
 - Archive a task: `taskship task archive REF`.
-- Leave a note: `taskship note add --project NAME -` (the text is read from stdin). A note is for a thought that isn't a task yet: an idea, an observation, a snippet. Use a task for work someone should do.
+- Leave a note: `taskship note add --project NAME -` (the text is read from stdin). A note is for a thought that isn't a task yet: an idea, an observation, a snippet. Use a task for work someone should do. `note edit ID -` and `note delete ID` take a note's `id` from `--json` (or its number).
 
 ## Workflows
 

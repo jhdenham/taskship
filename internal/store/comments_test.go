@@ -28,8 +28,9 @@ func TestComments(t *testing.T) {
 		t.Errorf("first = %+v", first)
 	}
 	second := add("proj-1", "Still flaky.")
-	if o := add(other.Ref, "Elsewhere"); o.Number != 1 {
-		t.Errorf("numbers are per task: %+v", o)
+	elsewhere := add(other.Ref, "Elsewhere")
+	if elsewhere.Number != 1 {
+		t.Errorf("numbers are per task: %+v", elsewhere)
 	}
 	if _, err := s.AddComment(ctx, task.Ref, "  \n", ""); !errors.Is(err, core.ErrInvalid) {
 		t.Errorf("empty comment: err = %v", err)
@@ -66,5 +67,11 @@ func TestComments(t *testing.T) {
 	}
 	if gotTask, got, err := s.GetComment(ctx, "proj-1", 3); err != nil || got != comments[1] || gotTask.Ref != task.Ref {
 		t.Errorf("GetComment = %+v, %v", got, err)
+	}
+	if gotTask, got, err := s.GetCommentByID(ctx, "proj-1", first.ID); err != nil || got != first || gotTask.Ref != task.Ref {
+		t.Errorf("GetCommentByID = %+v, %v", got, err)
+	}
+	if _, _, err := s.GetCommentByID(ctx, task.Ref, elsewhere.ID); !errors.Is(err, core.ErrNotFound) {
+		t.Errorf("another task's comment: err = %v", err)
 	}
 }

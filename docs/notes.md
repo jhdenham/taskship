@@ -15,7 +15,7 @@ taskship note edit 3                    # opens the note in your editor
 taskship note delete 3                  # asks first; --yes skips the question
 ```
 
-Without `--project`, notes go to the project set up for the current folder. `note list --json` prints them for scripts and agents.
+Without `--project`, notes go to the project set up for the current folder. `note list --json` prints them for scripts and agents, and `note edit` and `note delete` take a note's ID (its `id` there) in place of its number.
 
 ## Notes from agents
 

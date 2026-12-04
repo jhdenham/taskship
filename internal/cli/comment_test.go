@@ -117,3 +117,35 @@ func TestComments(t *testing.T) {
 		t.Errorf("numbers aren't reused: %q", out)
 	}
 }
+
+func TestCommentByID(t *testing.T) {
+	seedCLIProjects(t)
+	mustRun(t, "add", "Fix flaky test", "-p", "myproject")
+	mustRun(t, "add", "Other", "-p", "myproject")
+	var c, elsewhere core.Comment
+	if err := json.Unmarshal([]byte(mustRun(t, "comment", "add", "PROJ-1", "Tried bumping the timeout.", "--json")), &c); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(mustRun(t, "comment", "add", "PROJ-2", "Elsewhere", "--json")), &elsewhere); err != nil {
+		t.Fatal(err)
+	}
+
+	if out := mustRun(t, "comment", "edit", "PROJ-1", c.ID, "Still flaky."); out != "✓ Updated comment #1 on PROJ-1\n" {
+		t.Errorf("edit by ID = %q", out)
+	}
+	if out := mustRun(t, "comment", "edit", "PROJ-1", strings.ToUpper(c.ID), "Still flaky."); out != "No changes to comment #1 on PROJ-1\n" {
+		t.Errorf("edit by uppercase ID = %q", out)
+	}
+	// Another task's comment fails like an unknown number.
+	for _, args := range [][]string{{"edit", "PROJ-1", elsewhere.ID, "x"}, {"delete", "PROJ-1", elsewhere.ID, "-y"}} {
+		if r := run(t, "", append([]string{"comment"}, args...)...); r.code != exitNotFound || !strings.Contains(r.stderr, "PROJ-1 has no comment "+elsewhere.ID) {
+			t.Errorf("%v: exit %d, stderr %q", args, r.code, r.stderr)
+		}
+	}
+	if r := run(t, "", "comment", "delete", "PROJ-1", c.ID); r.code != exitInvalidInput || !strings.Contains(r.stderr, "--yes") {
+		t.Errorf("delete by ID without a terminal: exit %d, stderr %q", r.code, r.stderr)
+	}
+	if out := mustRun(t, "comment", "delete", "PROJ-1", c.ID, "--yes"); out != "✓ Deleted comment #1 from PROJ-1\n" {
+		t.Errorf("delete by ID = %q", out)
+	}
+}

@@ -27,8 +27,9 @@ func TestNotes(t *testing.T) {
 		t.Errorf("first = %+v", first)
 	}
 	second := add("myproject", "Rename sync settings?")
-	if o := add("other", "Elsewhere"); o.Number != 1 {
-		t.Errorf("numbers are per project: %+v", o)
+	elsewhere := add("other", "Elsewhere")
+	if elsewhere.Number != 1 {
+		t.Errorf("numbers are per project: %+v", elsewhere)
 	}
 	if _, err := s.AddNote(ctx, "myproject", " \n", ""); !errors.Is(err, core.ErrInvalid) {
 		t.Errorf("empty note: err = %v", err)
@@ -66,6 +67,12 @@ func TestNotes(t *testing.T) {
 	}
 	if got, err := s.GetNote(ctx, "myproject", 1); err != nil || got != first {
 		t.Errorf("GetNote = %+v, %v", got, err)
+	}
+	if got, err := s.GetNoteByID(ctx, "myproject", first.ID); err != nil || got != first {
+		t.Errorf("GetNoteByID = %+v, %v", got, err)
+	}
+	if _, err := s.GetNoteByID(ctx, "myproject", elsewhere.ID); !errors.Is(err, core.ErrNotFound) {
+		t.Errorf("another project's note: err = %v", err)
 	}
 
 	if _, err := s.SetProjectArchived(ctx, "other", true); err != nil {
