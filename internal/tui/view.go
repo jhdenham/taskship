@@ -335,24 +335,24 @@ func (m *model) footer() string {
 	case modeInput:
 		switch m.inputKind {
 		case inputFilter:
-			return m.th.keys("enter", "apply", "esc", "cancel", "#web", "label", "status:todo", "", "prio:high", "")
+			return m.footerKeys("enter", "apply", "esc", "cancel", "#web", "label", "status:todo", "", "prio:high", "")
 		case inputNew:
-			return m.th.keys("enter", "add", "ctrl-g", "add and open in "+editor.Name(), "esc", "cancel")
+			return m.footerKeys("enter", "add", "ctrl-g", "add and open in "+editor.Name(), "esc", "cancel")
 		case inputNoteFilter:
-			return m.th.keys("enter", "apply", "esc", "cancel")
+			return m.footerKeys("enter", "apply", "esc", "cancel")
 		case inputNewNote:
-			return m.th.keys("enter", "add", "ctrl-g", "add and open in "+editor.Name(), "esc", "cancel")
+			return m.footerKeys("enter", "add", "ctrl-g", "add and open in "+editor.Name(), "esc", "cancel")
 		}
 	case modeConfirm:
-		return m.th.keys("y", m.confirm.yes, "n", m.confirm.no)
+		return m.footerKeys("y", m.confirm.yes, "n", m.confirm.no)
 	case modeEditError:
-		return m.th.keys("e", "reopen "+editor.Name()+" with your changes", "esc", "discard them")
+		return m.footerKeys("e", "reopen "+editor.Name()+" with your changes", "esc", "discard them")
 	}
 	if m.project.ID == "" {
 		if !m.hasProjects && m.opts.CanSetUp {
-			return m.th.keys("i", "set up", "?", "help", "q", "quit")
+			return m.footerKeys("i", "set up", "?", "help", "q", "quit")
 		}
-		return m.th.keys("?", "help", "q", "quit")
+		return m.footerKeys("?", "help", "q", "quit")
 	}
 	if m.view == viewNotes {
 		return m.notesFooter(narrow)
@@ -363,11 +363,11 @@ func (m *model) footer() string {
 	matching, total := m.counts()
 	switch {
 	case total == 0 && m.showArchived:
-		return m.th.keys("A", "open tasks", "1 2 3", "views", "?", "help", "q", "quit")
+		return m.footerKeys("A", "open tasks", "1 2 3", "views", "?", "help", "q", "quit")
 	case total == 0 && !m.laneShown():
-		return m.th.keys("n", "new task", "P", "projects", "?", "help", "q", "quit")
+		return m.footerKeys("n", "new task", "P", "projects", "?", "help", "q", "quit")
 	case matching == 0 && !m.laneShown():
-		return m.th.keys("esc", "clear filter", "/", "edit filter", "?", "help", "q", "quit")
+		return m.footerKeys("esc", "clear filter", "/", "edit filter", "?", "help", "q", "quit")
 	}
 	if m.detailFocused() {
 		keys := []string{"esc", "close", "j k", "scroll", "[ ]", "pick comment"}
@@ -377,7 +377,7 @@ func (m *model) footer() string {
 		if m.wide() {
 			keys = append(keys, "tab", "board", "/", "filter")
 		}
-		return m.th.keys(append(keys, "?", "help", "q", "quit")...)
+		return m.footerKeys(append(keys, "?", "help", "q", "quit")...)
 	}
 	var keys []string
 	if m.filter.active() {
@@ -406,7 +406,20 @@ func (m *model) footer() string {
 			"p", "priority", "#", "labels", "a", m.archiveWord(), "/", "filter")
 		keys = append(append(keys, lane...), "C", "show canceled", "1 2 3", "views", "P", "projects")
 	}
-	return m.th.keys(append(keys, "?", "help", "q", "quit")...)
+	return m.footerKeys(append(keys, "?", "help", "q", "quit")...)
+}
+
+// footerKeys renders the footer's key pairs, dropping the ones before the last
+// two ("? help  q quit" in most footers) from the end until the line fits.
+// Help lists every key, so the dropped ones are still a key away.
+func (m *model) footerKeys(pairs ...string) string {
+	for {
+		out := m.th.keys(pairs...)
+		if lipgloss.Width(out) <= m.w-2 || len(pairs) <= 4 {
+			return out
+		}
+		pairs = append(pairs[:len(pairs)-6], pairs[len(pairs)-4:]...)
+	}
 }
 
 // laneWord is what N does.
@@ -425,11 +438,11 @@ func (m *model) laneFooter(narrow bool) string {
 		if m.wide() {
 			keys = append(keys, "tab", "board")
 		}
-		return m.th.keys(append(keys, "?", "help", "q", "quit")...)
+		return m.footerKeys(append(keys, "?", "help", "q", "quit")...)
 	case narrow:
-		return m.th.keys("hjkl", "move", "enter", "open", "n", "new", "t", "make task", "d", "delete", "N", "hide", "?", "help", "q", "quit")
+		return m.footerKeys("hjkl", "move", "enter", "open", "n", "new", "t", "make task", "d", "delete", "N", "hide", "?", "help", "q", "quit")
 	}
-	return m.th.keys("h j k l", "move", "enter", "open", "n", "new note", "e", "edit", "t", "make task", "d", "delete", "y", "copy",
+	return m.footerKeys("h j k l", "move", "enter", "open", "n", "new note", "e", "edit", "t", "make task", "d", "delete", "y", "copy",
 		"/", "filter", "N", "hide notes", "C", "show canceled", "1 2 3", "views", "P", "projects", "?", "help", "q", "quit")
 }
 
@@ -437,15 +450,15 @@ func (m *model) laneFooter(narrow bool) string {
 func (m *model) notesFooter(narrow bool) string {
 	switch {
 	case len(m.notes) == 0:
-		return m.th.keys("n", "new note", "1 2 3", "views", "P", "projects", "?", "help", "q", "quit")
+		return m.footerKeys("n", "new note", "1 2 3", "views", "P", "projects", "?", "help", "q", "quit")
 	case len(m.shownNotes()) == 0:
-		return m.th.keys("esc", "clear filter", "/", "edit filter", "?", "help", "q", "quit")
+		return m.footerKeys("esc", "clear filter", "/", "edit filter", "?", "help", "q", "quit")
 	case m.noteFocused():
 		keys := []string{"esc", "close", "j k", "scroll"}
 		if m.wide() {
 			keys = append(keys, "tab", "notes", "/", "filter")
 		}
-		return m.th.keys(append(keys, "?", "help", "q", "quit")...)
+		return m.footerKeys(append(keys, "?", "help", "q", "quit")...)
 	}
 	var keys []string
 	if m.noteFilter != "" {
@@ -457,7 +470,7 @@ func (m *model) notesFooter(narrow bool) string {
 		keys = append(keys, "h j k l", "move", "enter", "open", "n", "new note", "e", "edit", "t", "make task", "d", "delete",
 			"y", "copy", "/", "filter", "1 2 3", "views", "P", "projects")
 	}
-	return m.th.keys(append(keys, "?", "help", "q", "quit")...)
+	return m.footerKeys(append(keys, "?", "help", "q", "quit")...)
 }
 
 // doneWord is what D does in the list.

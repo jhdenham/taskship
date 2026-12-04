@@ -41,4 +41,4 @@
  ┃                                          ┃ │                                          │ │                                          │ │                                         │
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ └──────────────────────────────────────────┘ └──────────────────────────────────────────┘ └─────────────────────────────────────────┘
 
- esc clear filter  / edit filter  h j k l move  enter open  n new task  H L move card  s status  p priority  # labels  a archive  / filter  N show notes  C show canceled  1 2 3 views  P projects  ? help  q quit
+ esc clear filter  / edit filter  h j k l move  enter open  n new task  H L move card  s status  p priority  # labels  a archive  / filter  N show notes  ? help  q quit

@@ -1200,3 +1200,38 @@ func TestEditSameChangeElsewhere(t *testing.T) {
 		t.Errorf("asked about the same change: mode %d\n%s", m.mode, screen(m))
 	}
 }
+
+// TestFooterFits checks that the screen footer fits at every width, dropping
+// keys rather than running past the edge, and keeps "? help  q quit".
+func TestFooterFits(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		keys []string
+	}{
+		{"board", nil},
+		{"list", []string{"2"}},
+		{"notes", []string{"3"}},
+		{"lane", []string{"N", "h"}},
+		{"details", []string{"enter"}},
+	} {
+		m, s := myproject(t, 200, 30)
+		withNotes(t, s)
+		m.reload()
+		press(m, c.keys...)
+		if c.name == "lane" && !m.inLane {
+			t.Fatal("N h didn't select the notes lane")
+		}
+		for w := 80; w <= 200; w++ {
+			m.Update(tea.WindowSizeMsg{Width: w, Height: 30})
+			f := ansi.Strip(m.footer())
+			if ansi.StringWidth(f) > w-2 {
+				t.Errorf("%s footer at %d columns is %d wide: %s", c.name, w, ansi.StringWidth(f), f)
+				break
+			}
+			if !strings.HasSuffix(f, "? help  q quit") {
+				t.Errorf("%s footer at %d columns lost ? help or q quit: %s", c.name, w, f)
+				break
+			}
+		}
+	}
+}
