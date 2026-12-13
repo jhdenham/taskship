@@ -10,7 +10,7 @@
   "dependencies": {
     "@astrojs/markdown-satteri": "^0.4.10",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
-    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource-variable/manrope": "^5.3.2",
     "@fontsource-variable/space-grotesk": "^5.3.0",
     "astro": "^7.4.14"
   }
